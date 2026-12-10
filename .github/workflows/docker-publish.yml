@@ -84,7 +84,8 @@ jobs:
 
     strategy:
       matrix:
-        platform: [linux/amd64, linux/arm64]
+        # sinteselabs fork: invisible-playwright stopped publishing a linux/arm64 engine (firefox-58).
+        platform: [linux/amd64]
 
     steps:
       - name: Checkout repository
@@ -208,12 +209,10 @@ jobs:
           # Use PR-based tags for PRs, SHA-based tags for everything else
           if [ "${{ github.event_name }}" == "pull_request" ]; then
             docker buildx imagetools create $args \
-            ${image}:pr-${{ github.event.pull_request.number }}-amd64 \
-            ${image}:pr-${{ github.event.pull_request.number }}-arm64
+            ${image}:pr-${{ github.event.pull_request.number }}-amd64
           else
             docker buildx imagetools create $args \
-            ${image}:${{github.sha}}-amd64 \
-            ${image}:${{github.sha}}-arm64
+            ${image}:${{github.sha}}-amd64
           fi
 
           # All tags created above alias a single manifest list; capture its digest
