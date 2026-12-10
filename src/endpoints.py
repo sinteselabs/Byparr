@@ -8,6 +8,7 @@ from fastapi.responses import RedirectResponse
 from invisible_playwright.async_api import Error as PlaywrightError
 from invisible_playwright.async_api import TimeoutError as PlaywrightTimeoutError
 
+from src.actions import run_actions
 from src.challenge import challenge_present, solve_challenge
 from src.content import build_response_content
 from src.models import (
@@ -80,6 +81,8 @@ async def read_item(request: LinkRequest, dep: BrowserDep) -> LinkResponse:
             detail=f"Could not reach the target: {e}",
         ) from e
 
+    captures = await _run_actions(dep, request, timer)
+
     cookie_urls = [request.url]
     if dep.page.url and dep.page.url not in cookie_urls:
         cookie_urls.append(dep.page.url)
@@ -104,9 +107,28 @@ async def read_item(request: LinkRequest, dep: BrowserDep) -> LinkResponse:
             headers=page_request.headers if page_request else {},
             response=response_content,
             content_type=content_type,
+            captures=captures,
         ),
         start_timestamp=start_time,
     )
+
+
+async def _run_actions(
+    dep: BrowserDep, request: LinkRequest, timer: TimeoutTimer
+) -> list[str]:
+    """Run the request's page actions (sinteselabs fork); 408/422 on failure."""
+    if not request.actions:
+        return []
+    try:
+        return await run_actions(dep.page, request.actions, timer)
+    except (TimeoutError, PlaywrightTimeoutError) as e:
+        logger.error("Timed out while running page actions")
+        raise HTTPException(
+            status_code=408, detail=f"Timed out while running page actions: {e}"
+        ) from e
+    except (PlaywrightError, ValueError) as e:
+        logger.error("Page action failed: %s", e)
+        raise HTTPException(status_code=422, detail=f"Page action failed: {e}") from e
 
 
 async def setup_routes(request: LinkRequest, dep: BrowserDep) -> None:

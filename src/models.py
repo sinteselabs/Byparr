@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, field_validator
 from pydantic.alias_generators import to_camel
 
 from src import consts
+from src.actions import MAX_ACTIONS, PageAction
 
 MS_PER_SECOND = 1000
 
@@ -50,6 +51,13 @@ class LinkRequest(BaseModel):
         return value
 
 
+    actions: list[PageAction] = Field(
+        default=[],
+        max_length=MAX_ACTIONS,
+        description="Page actions run after the challenge (sinteselabs fork).",
+    )
+
+
 class HealthcheckResponse(BaseModel):
     model_config = {"alias_generator": to_camel, "populate_by_name": True}
     msg: str = "Byparr is working!"
@@ -66,6 +74,7 @@ class Solution(BaseModel):
     headers: dict[str, Any] = {}
     response: str = ""
     content_type: str = Field(default="text/html", alias="contentType")
+    captures: list[str] = []
 
 
 class LinkResponse(BaseModel):
